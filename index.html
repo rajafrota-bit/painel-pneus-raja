@@ -3527,7 +3527,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return applySort(l, {
       status: (p) => PLANO_ORD_STATUS[p.status], prio: (p) => PLANO_ORD_PRIO[p.prioridade],
       placa: (p) => p.placa, filial: (p) => normalizeText(filialFullName(p.filial)),
-      prazo: (p) => p.prazo || "9999", resp: (p) => p.responsavel || "",
+      prazo: (p) => p.prazo || "9999", resp: (p) => p.responsavel || "", criado: (p) => String(p.criadoEm || ""),
     });
   }
 
@@ -3631,12 +3631,12 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       ${nMarc ? `<button class="btn btn-sm" id="pl-sel-limpar">Limpar seleção</button>` : ""}
     </div>`;
     const linhas = lista.length === 0
-      ? emptyRow(10, PlanoStore.planos.length === 0 ? "Nenhum plano criado ainda. Clique em “＋ Novo plano” ou use o botão direito no mapa do veículo (Sulco Baixo / Pressão de Ar)." : "Nenhum plano com esses filtros.")
+      ? emptyRow(11, PlanoStore.planos.length === 0 ? "Nenhum plano criado ainda. Clique em “＋ Novo plano” ou use o botão direito no mapa do veículo (Sulco Baixo / Pressão de Ar)." : "Nenhum plano com esses filtros.")
       : lista.map((p) => planoLinhaHtml(p)).join("");
     return `${kpis}${state.planoBloq ? planoBloqueadosHtml(blq) : ""}${planoSugestoesHtml()}${relBar}
       <div class="table-wrap">
         <table>
-          <thead><tr><th class="sel-col"><input type="checkbox" id="pl-sel-todos" title="Marcar / desmarcar todos os planos da lista" aria-label="Selecionar todos os planos da lista" ${todosMarc ? "checked" : ""} ${lista.length ? "" : "disabled"}></th>${sortTh("status", "Status")}${sortTh("prio", "Prioridade")}${sortTh("placa", "Placa")}${sortTh("filial", "Filial")}<th>Ações do plano</th><th>Pneus</th>${sortTh("resp", "Responsável")}${sortTh("prazo", "Prazo")}<th>Último andamento</th></tr></thead>
+          <thead><tr><th class="sel-col"><input type="checkbox" id="pl-sel-todos" title="Marcar / desmarcar todos os planos da lista" aria-label="Selecionar todos os planos da lista" ${todosMarc ? "checked" : ""} ${lista.length ? "" : "disabled"}></th>${sortTh("status", "Status")}${sortTh("prio", "Prioridade")}${sortTh("placa", "Placa")}${sortTh("filial", "Filial")}<th>Ações do plano</th><th>Pneus</th>${sortTh("resp", "Responsável")}${sortTh("criado", "Criado em")}${sortTh("prazo", "Prazo")}<th>Último andamento</th></tr></thead>
           <tbody>${linhas}</tbody>
         </table>
         <div class="table-note">Use as caixinhas da primeira coluna para escolher quais planos entram em Imprimir, Excel e WhatsApp. Clique numa linha para abrir o checklist: marque as ações concluídas, adicione novas, registre andamento, edite ou exclua o plano.</div>
@@ -4888,6 +4888,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       <td style="white-space:normal;min-width:240px;max-width:380px;">${planoProgressoHtml(p)}</td>
       <td class="mono" style="white-space:normal;max-width:140px;">${escapeHtml(p.pneus || "—")}</td>
       <td>${escapeHtml(p.responsavel || "—")}</td>
+      <td class="mono" style="white-space:nowrap;" title="${escapeHtml(p.criadoPor ? "Criado por " + p.criadoPor + " em " + fmtDataHora(p.criadoEm) : fmtDataHora(p.criadoEm))}">${p.criadoEm ? escapeHtml(fmtDate(dataLocalIso(p.criadoEm))) : "—"}</td>
       <td>${p.prazo ? escapeHtml(fmtDate(p.prazo)) : (planoProximoPrazoItem(p) ? `${escapeHtml(fmtDate(planoProximoPrazoItem(p)))} <span style="color:var(--text-faint);font-size:11px;">(ação)</span>` : "—")}${atras ? ` <span class="pill pill-danger">atrasado</span>` : ""}</td>
       <td style="white-space:normal;max-width:220px;color:var(--text-dim);">${ult ? `${escapeHtml(ult.texto)} <span style="color:var(--text-faint)">(${escapeHtml(fmtDataHora(ult.em))})</span>` : "—"}</td>
     </tr>`;
@@ -4900,7 +4901,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
         <div class="tl-when">${escapeHtml(fmtDataHora(a.em))}${a.autor ? ` · ${escapeHtml(a.autor)}` : ""}${a.status ? ` · → ${planoStatusPill(a.status)}` : ""}</div>
         ${a.texto ? `<div class="tl-text">${escapeHtml(a.texto)}</div>` : ""}
       </div>`).join("")}</div>`;
-    const det = `<tr class="plano-detail-row"><td colspan="10">
+    const det = `<tr class="plano-detail-row"><td colspan="11">
       <div class="plano-detail com-mapa">
         <div>
           <div class="card-title">Ações do plano</div>
