@@ -622,6 +622,16 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   .est-resumo { text-transform:none; letter-spacing:0; font-weight:400; color:var(--text-dim); }
   .est-recolhido > :not(.card-title) { display:none; }
   .est-recolhido .card-title { margin-bottom:0; }
+  .pg-tabs { display:flex; gap:6px; margin:12px 0 8px; border-bottom:1px solid var(--border); }
+  .pg-tab { background:transparent; border:0; border-bottom:2px solid transparent; color:var(--text-dim); padding:7px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+  .pg-tab:hover { color:var(--text); } .pg-tab.on { color:var(--text); border-bottom-color:var(--accent, #4E79A7); }
+  .pneu-link:hover { text-decoration:underline; color:var(--accent, #4E79A7); }
+  .traj-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:8px 0; }
+  .traj-kpi { background:var(--surface-2); border-radius:8px; padding:8px 10px; } .traj-kpi b { display:block; font-size:19px; font-family:'JetBrains Mono',monospace; } .traj-kpi span { font-size:11px; color:var(--text-faint); }
+  .traj-bar { display:flex; height:30px; border-radius:6px; overflow:hidden; background:var(--surface-2); margin:6px 0 2px; }
+  .traj-bar > div { min-width:3px; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; color:#10141c; overflow:hidden; white-space:nowrap; border-right:1px solid var(--bg-elev); }
+  .traj-bar > div.gap { background:repeating-linear-gradient(45deg,var(--surface-2),var(--surface-2) 4px,var(--border) 4px,var(--border) 8px); color:var(--text-dim); }
+  .traj-gap td { color:var(--text-dim); font-style:italic; background:rgba(255,255,255,.025); }
   .pgraf-lin:hover td { background: var(--accent-dim); }
   .pgraf-sel td { background: var(--accent-dim); font-weight:700; box-shadow: inset 0 1px var(--accent-border), inset 0 -1px var(--accent-border); }
   .est-chipn { opacity:.65; font-size:11px; margin-left:3px; }
@@ -2526,7 +2536,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   // Gráficos da evolução de UM pneu (sulco e pressão, todas as inspeções do ano). Abre pelo botão direito no pneu.
   // Clicar numa linha da tabela destaca a inspeção nos dois gráficos. Reforma = nº de reformas subiu (ou banda mudou).
   // ------------------------------------------------------------------
-  const pgraf = { pneu: null, sel: null };
+  const pgraf = { pneu: null, sel: null, aba: "insp" };
   function pneuSerie(pneu) {
     const H = DATA.pressaoHistoricoMensal || {}, por = new Map();
     Object.keys(H).sort().forEach((mes) => ((H[mes] && H[mes].geral && H[mes].geral.eventos) || []).forEach((e) => {
@@ -2599,6 +2609,66 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const dots = pneuGrafPontos(pts, X, Y, (e) => tone[e.faixa] || "var(--text-dim)", (v) => v + " psi", sel, W, T);
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:300px;" role="img" aria-label="Pressão encontrada no pneu em cada inspeção">${g}${base.g}${base.guia}${pneuLinha(pts, ev, X, Y)}${dots}</svg>`;
   }
+  // ---- Trajetória do pneu (relatório "Aplicação / Remoção" = HISTORICO DO PNEU.xlsx): por quais veículos passou, quanto rodou, onde ficou fora do veículo ----
+  const HP_PAL = ["#4E79A7", "#F28E2B", "#59A14F", "#B07AA1", "#76B7B2", "#EDC948", "#E15759", "#9C755F", "#FF9DA7", "#86BCB6"];
+  function histPneuDe(pneu) { const H = DATA.historicoPneu; return (H && H.porPneu && H.porPneu[String(pneu)]) || null; }
+  function hpDias(a, b) { if (!a || !b) return null; return Math.max(0, Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 86400000)); }
+  function hpDest(lr) { const m = /\|\s*(D\d)/.exec(lr || ""); return m ? m[1] : ""; }
+  const HP_MOTIVO = { "01": "Manutenção", "02": "Perfuração", "03": "Falha de talão", "04": "Dano lateral", "05": "Dano na banda", "06": "Estouro (banda)", "07": "Estouro lateral", "08": "Sep. lonas (lateral)", "09": "Sep. lonas (banda)", "10": "Socorro estrada", "11": "Desgaste irregular", "12": "Venda do veículo", "13": "Reforma - várias posições", "14": "Transferência", "15": "Forte impacto", "16": "Inspeção", "17": "Garantia/Reclamação", "18": "Rodízio/Emparelhamento", "19": "Enfraquecimento da carcaça", "20": "Reforma - mesma posição", "21": "Venda da carcaça", "22": "Troca de odômetro periódico" };
+  function hpMotivoTxt(lr) { const c = hpMotivo(lr); return HP_MOTIVO[c] || (c ? "motivo " + c : ""); }
+  function hpMotivo(lr) { const m = /^\s*(\d+)/.exec(lr || ""); return m ? m[1] : ""; }
+  function hpDestPill(lr) {
+    const d = hpDest(lr); if (!d) return "—";
+    const cls = d === "D3" ? "pill-danger" : d === "D2" ? "pill-success" : "pill-warning";
+    return `<span class="pill ${cls}" title="Destino ${escapeHtml(d)} · laudo de retirada ${escapeHtml(hpMotivo(lr))}">${escapeHtml(EST_DEST[d] || d)}</span> <span style="color:var(--text-dim);font-size:12px;">${escapeHtml(hpMotivoTxt(lr))}</span>`;
+  }
+  function hpSituacao(pneu, ev) {
+    const t = ((DATA.estoque && DATA.estoque.tires) || []).find((x) => String(x.pneu) === String(pneu));
+    if (t) {
+      const loc = t.local === "E" ? `No estoque de ${filialSigla(t.filial)}${t.pronto ? " · pronto p/ uso" : ""}` : t.local === "R" ? `Na reformadora ${t.reformadora || ""}${t.reformadoraNome ? " (" + t.reformadoraNome + ")" : ""}` : t.local === "A" ? `Aplicado em veículo parado (${filialSigla(t.filial)})` : "Na unidade de sucata";
+      return { txt: loc + (t.dest ? " · " + (EST_DEST[t.dest] || t.dest) : ""), desde: t.ultimaAcao || "", tire: t };
+    }
+    const u = ev && ev[ev.length - 1];
+    if (u && u.veiculo) return { txt: `Aplicado em ${u.veiculo}${u.posicao ? " · posição " + u.posicao : ""} (última leitura em ${fmtDate(u.dataInsp)})`, desde: u.dataInsp };
+    return null;
+  }
+  function pneuTrajHtml(pneu, ev) {
+    const H = DATA.historicoPneu;
+    if (!H) return `<div class="est-aviso">Ainda não há o relatório de histórico. Salve o relatório Aplicação / Remoção como <strong>HISTORICO DO PNEU.xlsx</strong> na pasta Dashboard e aguarde o vigia (ou rode o Atualizar Painel.bat).</div>`;
+    const per = histPneuDe(pneu) || [], sit = hpSituacao(pneu, ev), hoje = hojeIso();
+    const sitHtml = sit ? `<div class="est-aviso" style="margin:8px 0;background:var(--surface-2);border-color:var(--border);color:var(--text);"><strong>Situação atual:</strong> ${escapeHtml(sit.txt)}${sit.desde ? ` <span style="color:var(--text-faint)">· desde ${escapeHtml(fmtDate(sit.desde))} (${hpDias(sit.desde, hoje)} dia(s))</span>` : ""}</div>` : "";
+    const nota = `<div class="table-note">Fonte: ${escapeHtml(H.arquivo)} (${escapeHtml(H.arquivoEm || "")}). O relatório lista cada período em que o pneu esteve num veículo, <strong>até a remoção</strong>: o período em andamento não aparece nele (a situação atual vem do estoque ou da última inspeção). Os intervalos "fora do veículo" são o tempo entre uma remoção e a aplicação seguinte, com o destino registrado na saída (conserto, reforma, sucata ou pronto para uso). <strong>Laudo da retirada</strong> = motivo informado ao remover o pneu do veículo (rodízio, desgaste irregular, reforma, estouro…). <strong>Km rodado</strong> = km do veículo no período; <strong>Km da carcaça</strong> = acumulado da carcaça no sistema.</div>`;
+    if (!per.length) return `${sitHtml}<div class="detail-empty" style="padding:16px;">Este pneu não aparece no relatório de aplicação/remoção: não foi removido de nenhum veículo desde ${escapeHtml(fmtDate(H.desde || "2025-04-28"))}, ou ainda não foi aplicado.</div>${nota}`;
+    const cor = new Map(); per.forEach((p) => { if (!cor.has(p[0])) cor.set(p[0], HP_PAL[cor.size % HP_PAL.length]); });
+    const itens = [];
+    per.forEach((p, i) => {
+      itens.push({ t: "per", p });
+      const prox = per[i + 1], fim = prox ? prox[2] : null;
+      if (prox && fim > p[3]) itens.push({ t: "gap", de: p[3], ate: fim, lr: p[12] });
+    });
+    const ult = per[per.length - 1];
+    itens.push({ t: "atual", de: ult[3], ate: hoje, lr: ult[12] });
+    const ini = per[0][2], total = Math.max(1, hpDias(ini, hoje) || 1);
+    const barra = itens.map((it) => {
+      const d = it.t === "per" ? hpDias(it.p[2], it.p[3]) : hpDias(it.de, it.ate), w = Math.max(0.4, (d || 0) / total * 100);
+      if (it.t === "per") return `<div style="flex:${w} 0 0;background:${cor.get(it.p[0])};" title="${escapeHtml(it.p[0] + (it.p[18] ? " (vendido)" : "") + " · " + it.p[1] + " · " + fmtDate(it.p[2]) + " a " + fmtDate(it.p[3]) + " · " + d + " dia(s) · " + (it.p[8] != null ? fmtInt(it.p[8]) + " km" : ""))}">${w > 7 ? escapeHtml(it.p[0]) : ""}</div>`;
+      return `<div class="gap" style="flex:${w} 0 0;" title="${escapeHtml((it.t === "atual" ? "Desde a última remoção" : "Fora do veículo") + " · " + fmtDate(it.de) + " a " + fmtDate(it.ate) + " · " + d + " dia(s)")}">${w > 9 ? (it.t === "atual" ? "agora" : d + " d") : ""}</div>`;
+    }).join("");
+    const kmTot = per.reduce((a, p) => a + (p[8] || 0), 0), kmCarc = [...per].reverse().map((p) => p[9]).find((v) => v != null);
+    const nRef = Math.max(0, ...per.map((p) => p[11] || 0), sit && sit.tire && Number.isInteger(sit.tire.reformas) ? sit.tire.reformas : 0);
+    const kpis = `<div class="traj-kpis"><div class="traj-kpi"><b>${fmtInt(kmTot)}</b><span>km rodados (soma dos períodos)</span></div><div class="traj-kpi"><b>${kmCarc != null ? fmtInt(kmCarc) : "—"}</b><span>km da carcaça (sistema)</span></div><div class="traj-kpi"><b>${per.length}</b><span>aplicações em ${cor.size} veículo(s)</span></div><div class="traj-kpi"><b>${nRef}</b><span>reforma(s)</span></div></div>`;
+    const lin = itens.slice().reverse().map((it) => {
+      if (it.t === "gap" || it.t === "atual") {
+        const d = hpDias(it.de, it.ate), destTxt = EST_DEST[hpDest(it.lr)] || "";
+        return `<tr class="traj-gap"><td class="mono">${escapeHtml(fmtDate(it.de))} → ${it.t === "atual" ? "hoje" : escapeHtml(fmtDate(it.ate))}</td><td class="mono">${d}</td><td colspan="7">${it.t === "atual" ? `<strong>Desde a última remoção</strong>${sit ? " — " + escapeHtml(sit.txt) : ""}` : `Fora do veículo${destTxt ? " — destino: " + escapeHtml(destTxt) : ""}${hpMotivoTxt(it.lr) ? " (retirado por " + escapeHtml(hpMotivoTxt(it.lr).toLowerCase()) + ")" : ""}`}</td></tr>`;
+      }
+      const p = it.p, d = hpDias(p[2], p[3]);
+      return `<tr><td class="mono">${escapeHtml(fmtDate(p[2]))} → ${escapeHtml(fmtDate(p[3]))}</td><td class="mono">${d}</td><td class="mono" style="font-weight:600;"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${cor.get(p[0])};margin-right:5px;"></i>${escapeHtml(p[0])}${p[18] ? ' <span class="pill pill-neutral" title="Veículo vendido (marcado com $$ no sistema)">vendido</span>' : ""}</td><td class="mono">${escapeHtml(p[1])}</td><td class="mono">${p[8] != null ? fmtInt(p[8]) : "—"}</td><td class="mono">${p[6] != null ? String(p[6]).replace(".", ",") : "—"} → ${p[7] != null ? String(p[7]).replace(".", ",") : "—"}</td><td class="c mono">${p[11] || 0}</td><td>${hpDestPill(p[12])}</td><td class="mono">${escapeHtml(p[13] || "—")}</td></tr>`;
+    }).join("");
+    return `${sitHtml}${kpis}
+      <div class="card" style="margin:8px 0;padding:10px 12px;"><div class="card-title" style="margin-bottom:4px;">Linha do tempo: onde o pneu esteve</div><div class="traj-bar">${barra}</div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);"><span>${escapeHtml(fmtDate(ini))}</span><span>hoje</span></div></div>
+      <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Período</th><th>Dias</th><th>Veículo</th><th>Pos.</th><th>Km rodado</th><th>Sulco (mm) entrada → saída</th><th class="c">Reformas</th><th>Saída (laudo da retirada → destino)</th><th>Laudo</th></tr></thead><tbody>${lin}</tbody></table></div>${nota}`;
+  }
   function pneuGrafHtml() {
     const pneu = pgraf.pneu, sel = pgraf.sel;
     const ev = pneuSerie(pneu);
@@ -2608,12 +2678,15 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const lin = ev.slice().reverse().map((e, i, arr) => { const ant = arr[i + 1]; const ref = ant && pneuReformou(ant, e);
       const rod = e.odometro && ant && ant.odometro && ant.veiculo === e.veiculo && e.odometro >= ant.odometro ? e.odometro - ant.odometro : null;
       return `<tr class="pgraf-lin ${e.dataInsp === sel ? "pgraf-sel" : ""}" data-pgraf-sel="${escapeHtml(e.dataInsp)}" style="cursor:pointer;"><td class="mono">${escapeHtml(fmtDate(e.dataInsp))}</td><td class="mono">${escapeHtml(e.veiculo || "")}</td><td class="mono">${escapeHtml(e.posicao || "")}</td><td class="mono" style="font-weight:600;">${e.sulcoInsp == null ? "—" : String(e.sulcoInsp).replace(".", ",")}</td><td class="mono">${e.pressaoAtual ? e.pressaoAtual : "—"}</td><td class="mono">${e.odometro ? fmtInt(e.odometro) : "—"}</td><td class="mono">${rod == null ? "—" : "+" + fmtInt(rod)}</td><td class="c mono">${Number.isInteger(e.reformas) ? e.reformas : "—"}</td><td class="c mono">${Number.isInteger(e.reparos) ? e.reparos : "—"}</td><td>${escapeHtml(e.operador || "—")}</td><td>${ref ? '<span style="color:#B07AA1">reforma</span>' : ""}</td></tr>`; }).join("");
-    return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><h3 style="margin:0;font-size:20px;">Evolução do pneu ${escapeHtml(String(pneu))}</h3><div class="est-grp-sub">${escapeHtml(ult.veiculo || "")} ${ult.posicao ? "· posição " + escapeHtml(ult.posicao) : ""} ${ult.filial ? "· " + escapeHtml(filialSigla(ult.filial)) : ""} · ${ev.length} leitura(s)</div></div><button type="button" class="btn btn-sm" data-pgraf-fechar>Fechar ✕</button></div>
-      ${aviso}
+    const aba = pgraf.aba || "insp", temTraj = !!DATA.historicoPneu;
+    const corpoInsp = `${aviso}
       <div class="card" style="margin:10px 0 8px;padding:10px 12px;"><div class="card-title" style="margin-bottom:4px;">Sulco (mm)</div>${pneuGrafSvg(ev, sel)}</div>
       <div class="card" style="margin:0 0 10px;padding:10px 12px;"><div class="card-title" style="margin-bottom:4px;">Pressão encontrada (psi)</div>${pneuPressaoSvg(ev, sel)}</div>
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Data</th><th>Veículo</th><th>Pos.</th><th>Sulco (mm)</th><th>Pressão (psi)</th><th>KM</th><th>Rodou</th><th class="c">Reformas</th><th class="c">Reparos</th><th>Operador</th><th></th></tr></thead><tbody>${lin}</tbody></table></div>
       <div class="table-note">Clique numa linha da tabela para destacar aquela inspeção nos dois gráficos (clique de novo para soltar). Sulco: vermelho ≤ 3mm, amarelo ≤ 5mm. Pressão: a cor do ponto é a faixa (muito baixa, baixa, correta, alta, muito alta) e a faixa verde é 98–103% do padrão. A linha roxa tracejada marca reforma (o nº de reformas aumentou ou a banda mudou). Sulco que sobe e desce sem reforma indica desgaste irregular ou inspeção que não pegou o ponto de menor sulco. <strong>KM</strong> = odômetro do veículo na inspeção (no gráfico, em mil km, embaixo de cada data); <strong>Rodou</strong> = KM desta leitura menos o da leitura anterior do pneu (só quando o pneu estava no mesmo veículo). <strong>Reformas</strong> e <strong>Reparos</strong> = a "foto" do pneu naquela inspeção; "—" = não guardado (reformas e KM só de agosto/2026 em diante; reparos só desde 26/11/2026).</div>`;
+    const tabs = temTraj ? `<div class="pg-tabs"><button type="button" class="pg-tab ${aba === "insp" ? "on" : ""}" data-pgraf-aba="insp">Sulco e pressão (${ev.length})</button><button type="button" class="pg-tab ${aba === "traj" ? "on" : ""}" data-pgraf-aba="traj">Trajetória do pneu${histPneuDe(pneu) ? " (" + histPneuDe(pneu).length + ")" : ""}</button></div>` : "";
+    return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><h3 style="margin:0;font-size:20px;">Evolução do pneu ${escapeHtml(String(pneu))}</h3><div class="est-grp-sub">${ev.length ? `${escapeHtml(ult.veiculo || "")} ${ult.posicao ? "· posição " + escapeHtml(ult.posicao) : ""} ${ult.filial ? "· " + escapeHtml(filialSigla(ult.filial)) : ""} · ${ev.length} leitura(s)` : escapeHtml((hpSituacao(pneu, ev) || {}).txt || "sem leituras de inspeção")}</div></div><button type="button" class="btn btn-sm" data-pgraf-fechar>Fechar ✕</button></div>
+      ${tabs}${aba === "traj" && temTraj ? pneuTrajHtml(pneu, ev) : corpoInsp}`;
   }
   function pneuGrafPintar() {
     const bd = document.getElementById("pgraf-modal"); if (!bd) return;
@@ -2621,17 +2694,19 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     bd.innerHTML = `<div class="hist-card" style="max-width:900px;width:100%;margin:auto;">${pneuGrafHtml()}</div>`;
     const t2 = bd.querySelector(".est-scroll"); if (t2) t2.scrollTop = y;
   }
-  async function pneuGrafAbrir(pneu) {
-    pgraf.pneu = pneu; pgraf.sel = null;
+  async function pneuGrafAbrir(pneu, ini) {
+    pgraf.pneu = pneu; pgraf.sel = null; pgraf.aba = ini === "traj" ? "traj" : "insp";
     let bd = document.getElementById("pgraf-modal");
     if (!bd) { bd = document.createElement("div"); bd.id = "pgraf-modal"; bd.className = "hist-backdrop"; bd.style.zIndex = 60; document.body.appendChild(bd); }
     const pend = pressaoMesesPendentes();
     if (pend.length) { bd.innerHTML = `<div class="hist-card" style="max-width:900px;width:100%;margin:auto;"><div class="detail-empty">Carregando o histórico do pneu ${escapeHtml(String(pneu))}…</div></div>`; try { await Promise.all(pend.map(carregaMesPressao)); } catch (e) { /* mostra o que carregou */ } }
+    if (!ini && DATA.historicoPneu && !pneuSerie(pneu).length) pgraf.aba = "traj";   // sem leituras de inspeção: abre direto na trajetória
     pneuGrafPintar();
   }
   function pneuGrafFechar() { const b = document.getElementById("pgraf-modal"); if (b) b.remove(); }
   document.addEventListener("click", (ev) => { const t = ev.target; if (!t.closest) return;
-    const g = t.closest("[data-pgraf-abrir]"); if (g) { pneuGrafAbrir(g.getAttribute("data-pgraf-abrir")); return; }
+    const g = t.closest("[data-pgraf-abrir]"); if (g) { pneuGrafAbrir(g.getAttribute("data-pgraf-abrir"), g.getAttribute("data-pgraf-ini")); return; }
+    const ab = t.closest("[data-pgraf-aba]"); if (ab) { pgraf.aba = ab.getAttribute("data-pgraf-aba"); pneuGrafPintar(); return; }
     const l = t.closest("[data-pgraf-sel]"); if (l) { const d = l.getAttribute("data-pgraf-sel"); pgraf.sel = pgraf.sel === d ? null : d; pneuGrafPintar(); return; }
     if (t.closest("[data-pgraf-fechar]") || t.id === "pgraf-modal") pneuGrafFechar(); });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && document.getElementById("pgraf-modal")) pneuGrafFechar(); });
@@ -5654,7 +5729,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const LIM = 150, vis = estQ.todos ? ord : ord.slice(0, LIM);
     const th = (k, label, cls) => `<th class="${cls || ""}" data-estsort="${k}" style="cursor:pointer;user-select:none;">${escapeHtml(label)}<span class="sort-arrow${estQ.key === k ? " active" : ""}">${estQ.key === k ? (estQ.dir === 1 ? "▲" : "▼") : ""}</span></th>`;
     const algum = Object.keys(EST_QG).some((g) => estQ[g].size) || estQ.des || estQ.fogo;
-    const linha = (t) => `<tr><td class="mono" style="font-weight:600;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td>
+    const linha = (t) => `<tr><td class="mono pneu-link" data-pgraf-abrir="${escapeHtml(t.pneu)}" data-pgraf-ini="traj" title="Ver a trajetória deste pneu" style="font-weight:600;cursor:pointer;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td>
       <td>${escapeHtml(EST_SIT[t.sit])}${t.local === "R" && t.reformadora ? ` <span style="color:var(--text-faint)">${escapeHtml(t.reformadora)}</span>` : ""}</td>
       <td>${escapeHtml(t.dest || "—")}</td><td>${escapeHtml(estPosDe(t))}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.marca || "")}</td>
       <td>${escapeHtml(t.desenho || "")}${t.tipoDesenho === "banda" ? ' <span style="color:var(--text-faint)" title="Pneu reformado: desenho = banda">(banda)</span>' : ""}</td>
@@ -5776,13 +5851,13 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const refLista = refT.filter(estBusca).sort((a, b) => (b.dias || 0) - (a.dias || 0));
     const refTab = `<div class="card"><div class="card-title">Pneus na reformadora — do mais antigo para o mais novo</div>
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Nº de fogo</th><th>Unidade</th><th>Reformadora</th><th>Medida</th><th>Desenho</th><th>Sulco</th><th class="c">Há</th><th>Última ação</th></tr></thead><tbody>
-      ${refLista.length ? refLista.map((t) => `<tr><td class="mono" style="font-weight:600;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(t.reformadora || "")}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, lim)}</td><td class="mono">${fmtDate(t.ultimaAcao)}</td></tr>`).join("") : emptyRow(8, "Nenhum pneu encontrado.")}
+      ${refLista.length ? refLista.map((t) => `<tr><td class="mono pneu-link" data-pgraf-abrir="${escapeHtml(t.pneu)}" data-pgraf-ini="traj" title="Ver a trajetória deste pneu" style="font-weight:600;cursor:pointer;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(t.reformadora || "")}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, lim)}</td><td class="mono">${fmtDate(t.ultimaAcao)}</td></tr>`).join("") : emptyRow(8, "Nenhum pneu encontrado.")}
       </tbody></table></div></div>`;
     // aplicados em veículo parado
     const aplLista = aplT.filter(estBusca).sort((a, b) => (b.dias || 0) - (a.dias || 0));
     const aplTab = `<div class="card"><div class="card-title">Aplicados em veículo parado (${aplT.length})</div>
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Nº de fogo</th><th>Unidade</th><th>Medida</th><th>Desenho</th><th>Sulco</th><th class="c">Há</th></tr></thead><tbody>
-      ${aplLista.length ? aplLista.map((t) => `<tr><td class="mono" style="font-weight:600;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, null)}</td></tr>`).join("") : emptyRow(6, "Nenhum pneu encontrado.")}
+      ${aplLista.length ? aplLista.map((t) => `<tr><td class="mono pneu-link" data-pgraf-abrir="${escapeHtml(t.pneu)}" data-pgraf-ini="traj" title="Ver a trajetória deste pneu" style="font-weight:600;cursor:pointer;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, null)}</td></tr>`).join("") : emptyRow(6, "Nenhum pneu encontrado.")}
       </tbody></table></div></div>`;
     // indisponíveis no estoque
     const porDest = {}; indT.forEach((t) => { const k = t.dest || "?"; porDest[k] = (porDest[k] || 0) + 1; });
@@ -5790,7 +5865,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const indTab = `<div class="card"><div class="card-title">No estoque, mas indisponíveis (${indT.length})</div>
       <div class="est-leg">${Object.keys(porDest).sort().map((k) => `<span><strong>${porDest[k]}</strong> ${escapeHtml(EST_DEST[k] || k)} (${escapeHtml(k)})</span>`).join("")}</div>
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Nº de fogo</th><th>Unidade</th><th>Condição</th><th>Medida</th><th>Desenho</th><th>Sulco</th><th class="c">Parado há</th></tr></thead><tbody>
-      ${indLista.length ? indLista.map((t) => `<tr><td class="mono" style="font-weight:600;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(EST_DEST[t.dest] || t.dest || "—")}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, null)}</td></tr>`).join("") : emptyRow(7, "Nenhum pneu encontrado.")}
+      ${indLista.length ? indLista.map((t) => `<tr><td class="mono pneu-link" data-pgraf-abrir="${escapeHtml(t.pneu)}" data-pgraf-ini="traj" title="Ver a trajetória deste pneu" style="font-weight:600;cursor:pointer;">${escapeHtml(t.pneu)}</td><td>${escapeHtml(filialSigla(t.filial))}</td><td>${escapeHtml(EST_DEST[t.dest] || t.dest || "—")}</td><td>${escapeHtml(t.medida || "")}</td><td>${escapeHtml(t.desenho || "")}</td><td class="mono">${t.sulco != null ? t.sulco.toFixed(1) + " mm" : "—"}</td><td class="c">${estDiasPill(t.dias, null)}</td></tr>`).join("") : emptyRow(7, "Nenhum pneu encontrado.")}
       </tbody></table></div></div>`;
     // evolução (fotos diárias)
     const datas = Object.keys(E.historico || {}).sort().slice(-10).reverse();
