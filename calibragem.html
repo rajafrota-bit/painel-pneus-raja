@@ -232,6 +232,7 @@ let byPlaca = new Map(), filiais = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let online = false, registros = [], ocupado = false;
+let frotaPlanilha = null; // lista vinda de veiculos_calibragem.json (gerado da VEICULOS REGISTRADOS)
 let refMes = "";
 const filtrosCol = {}; // semana (domingo ISO) -> "ok" | "sem"
 
@@ -258,7 +259,7 @@ function aplicarVeiculos(lista){
   if(Array.isArray(lista) && lista.length) VEIC = lista.filter(v=>v && v[0]);
   byPlaca = new Map(VEIC.map(v => [v[0], {placa:v[0], filial:v[1], tipo:v[2]}]));
   filiais = [...new Set(VEIC.map(v => v[1]))].filter(f => f && !EXCLUIR_FILIAIS.includes(f)).sort();
-  $("fleetCount").textContent = `${VEIC.length} veículos em ${filiais.length} filiais`;
+  $("fleetCount").textContent = `${VEIC.length} veículos em ${filiais.length} filiais` + (frotaPlanilha ? ` · frota da planilha Veículos Registrados de ${frotaPlanilha.quando}` : "");
   $("placasList").innerHTML = VEIC.map(v=>`<option value="${esc(v[0])}">${esc(v[1])}</option>`).join("");
   const sel = $("filtroFilial").value;
   $("filtroFilial").innerHTML = `<option value="">Todas</option>` + filiais.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("");
@@ -326,7 +327,7 @@ async function renderHist(){
   rows = rows.slice(0,60);
   $("histBody").innerHTML = rows.length ? rows.map(r=>`<tr>
     <td><span class="plate"><span>${r.placa}</span></span></td>
-    <td>${esc(r.filial||"")}</td><td>${fmt(r.data)}</td>
+    <td>${esc((byPlaca.get(r.placa)||{}).filial || r.filial || "")}</td><td>${fmt(r.data)}</td>
     <td>${textoSemana(r.data)}</td>
     <td class="muted">${esc(r.responsavel||"—")}</td>
     <td><button class="btn ghost sm" data-edit="${esc(r.id)}">Corrigir</button></td></tr>`).join("")
@@ -474,12 +475,26 @@ $("dlgDelYes").addEventListener("click", async ()=>{
 
 /* ---------- dados (Google Sheets via Apps Script) ---------- */
 function aplicarDados(res){
-  aplicarVeiculos(res.veiculos);
+  aplicarVeiculos(frotaPlanilha ? frotaPlanilha.lista : res.veiculos);
   registros = (res.registros||[]).filter(r=>r && r.id && r.placa && /^\d{4}-\d{2}-\d{2}$/.test(r.data));
   online = true; conn("on",`Base conectada · ${registros.length} registros · ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`);
   renderAll();
 }
+async function carregarFrota(){
+  // Filial de cada placa: sai da planilha VEICULOS REGISTRADOS, publicada junto com o painel.
+  try{
+    const r = await fetch("veiculos_calibragem.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) return;
+    const j = await r.json();
+    if(Array.isArray(j.veiculos) && j.veiculos.length >= 50){
+      const d = new Date(j.atualizado_em || j.gerado_em || "");
+      frotaPlanilha = { lista: j.veiculos, quando: isNaN(d) ? "—" : d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) };
+      aplicarVeiculos(frotaPlanilha.lista); renderAll();
+    }
+  }catch(e){ /* sem o arquivo, usa a lista da base Google */ }
+}
 async function carregar(){
+  if(!frotaPlanilha) await carregarFrota();
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)){ conn("off","Base não configurada: falta a URL do Apps Script no arquivo."); return; }
   try{
     const r = await fetch(API_URL + "?t=" + Date.now(), {cache:"no-store"});
