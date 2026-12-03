@@ -5705,6 +5705,37 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return true;
   }
   function estFogoTokens() { return String(estQ.fogo || "").split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean); }
+  // ---- Busca sem retorno no estoque: diz onde o pneu está ----
+  function estForaHtml(E) {
+    const toks = [normalizeText(state.busca || "")].concat(estFogoTokens().map(normalizeText)).filter(Boolean);
+    if (!toks.length) return "";
+    if (E.tires.some((t) => t.local !== "S" && estBusca(t) && estQPassa(t))) return "";
+    const todos = (DATA.sulcoTires || []).concat(DATA.sulcoOutros || []);
+    const press = DATA.pressaoTires || [];
+    const hp = (DATA.historicoPneu && DATA.historicoPneu.porPneu) || {};
+    const cand = new Set();
+    toks.forEach((q) => {
+      todos.forEach((t) => { if (normalizeText(String(t.pneu)).includes(q)) cand.add(String(t.pneu)); });
+      press.forEach((t) => { if (normalizeText(String(t.pneu)).includes(q)) cand.add(String(t.pneu)); });
+      Object.keys(hp).forEach((k) => { if (normalizeText(k) === q) cand.add(k); });
+    });
+    const lista = Array.from(cand).slice(0, 5);
+    if (!lista.length) return `<div class="card" style="border-left:4px solid var(--warning,#d97706);"><div class="card-title">Pneu não encontrado</div><div class="table-note" style="margin:0;">Nenhum pneu com esse número no estoque, nas leituras de sulco/pressão nem no histórico.</div></div>`;
+    const linhas = lista.map((n) => {
+      const ap = todos.find((t) => String(t.pneu) === n);
+      const pr = press.filter((t) => String(t.pneu) === n).sort((a, b) => String(b.dataInsp).localeCompare(String(a.dataInsp)))[0];
+      const emEst = E.tires.find((t) => String(t.pneu) === n);
+      let onde;
+      if (emEst && emEst.local === "S") onde = `<b>Sucata</b> (fora do estoque ativo).`;
+      else if (emEst) onde = `No estoque, mas fora da filial/filtro selecionado.`;
+      else if (ap) onde = `Aplicado no veículo <b>${escapeHtml(ap.veiculo || "?")}</b>, posição <b>${escapeHtml(ap.posicao || "?")}</b>${ap.sulco != null ? `, sulco ${String(ap.sulco).replace(".", ",")} mm` : ""}${pr ? `, última leitura ${fmtDate(pr.dataInsp)}` : ""}.`;
+      else if (pr) onde = `Última leitura em ${fmtDate(pr.dataInsp)} no veículo <b>${escapeHtml(pr.veiculo || "?")}</b>, posição <b>${escapeHtml(pr.posicao || "?")}</b>.`;
+      else onde = `Sem posição atual conhecida; veja o histórico.`;
+      return `<tr><td class="mono pneu-link" data-pgraf-abrir="${escapeHtml(n)}" data-pgraf-ini="traj">${escapeHtml(n)}</td><td>${onde}</td><td><button type="button" class="seg-btn" data-pgraf-abrir="${escapeHtml(n)}" data-pgraf-ini="traj">Ver trajetória</button></td></tr>`;
+    }).join("");
+    return `<div class="card" style="border-left:4px solid var(--warning,#d97706);"><div class="card-title">Não está no estoque — onde está esse pneu</div>
+      <div class="table-wrap" style="margin:0;"><table class="est-tbl"><thead><tr><th>Pneu</th><th>Situação atual</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+  }
   function estConsultaHtml(E) {
     const base = E.tires.filter((t) => passaFilial(t.filial) && t.local !== "S" && estBusca(t)).map((t) => ({ ...t, dias: estDias(t.ultimaAcao), sit: estSitDe(t) }));
     const lista = base.filter((t) => estQPassa(t));
@@ -5875,7 +5906,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       ${datas.map((d) => { const r = somaFoto(d); return `<tr><td class="mono">${fmtDate(d)}</td><td class="c est-n">${r.pronto}</td><td class="c">${r.indisp}</td><td class="c">${r.reformadora}</td><td class="c">${r.aplicado}</td></tr>`; }).join("")}
       </tbody></table></div>
       <div class="table-note">${datas.length < 2 ? "O histórico começa na primeira atualização com este relatório; a comparação aparece a partir da segunda." : "Cada linha é o estado no dia em que o painel foi atualizado."}</div></div>`;
-    return `${head}${demo}${semCl}${kpis}${graf}${tabU}${estConsultaHtml(E)}
+    return `${head}${demo}${semCl}${kpis}${graf}${tabU}${estForaHtml(E)}${estConsultaHtml(E)}
       <div class="est-grid">${refRes}${refTab}</div>
       <div class="est-grid">${aplTab}${indTab}</div>
       <div class="est-grid">${evo}<div></div></div>
