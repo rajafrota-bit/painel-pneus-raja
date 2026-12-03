@@ -2663,6 +2663,23 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       <div class="card" style="margin:8px 0;padding:10px 12px;"><div class="card-title" style="margin-bottom:4px;">Linha do tempo: onde o pneu esteve</div><div class="traj-bar">${barra}</div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);"><span>${escapeHtml(fmtDate(ini))}</span><span>hoje</span></div></div>
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Período</th><th>Dias</th><th>Veículo</th><th>Pos.</th><th>Km rodado</th><th>Sulco (mm) entrada → saída</th><th class="c">Reformas</th><th>Saída (laudo da retirada → destino)</th><th>Laudo</th></tr></thead><tbody>${lin}</tbody></table></div>${nota}`;
   }
+  const PN_MARCA = { GY: "Goodyear", PI: "Pirelli", DN: "Dunlop", CN: "Continental", MI: "Michelin", FS: "Firestone", BF: "BF Goodrich", XB: "Xbri" };
+  function pneuFichaHtml(pneu, ev) {
+    const ult = ev[ev.length - 1] || {};
+    const est = ((DATA.estoque && DATA.estoque.tires) || []).find((t) => String(t.pneu) === String(pneu));
+    const outro = (DATA.sulcoTires || []).concat(DATA.sulcoOutros || []).find((t) => String(t.pneu) === String(pneu)) || {};
+    const prod = String(ult.produto || outro.produto || ""), pp = prod.split("/");
+    const medida = (est && est.medida) || MEDIDA_POR_PREFIXO[prod.slice(0, 2)] || "";
+    const marca = (est && est.marca) || (pp[1] ? (PN_MARCA[pp[1]] || pp[1]) : "");
+    const modelo = (est && est.modelo) || pp[2] || "";
+    const banda = (est && est.desenho) || ult.banda || outro.banda || "";
+    const ref = ult.reformas != null ? ult.reformas : (est ? est.reformas : outro.reformas);
+    const rep = ult.reparos != null ? ult.reparos : outro.reparos;
+    const tipo = ult.tipoDesc || outro.tipoDesc || "";
+    const it = [["Medida", medida], ["Marca", marca], ["Modelo", modelo], ["Banda", String(banda).replace(/\//g, " ")], ["Reformas", ref], ["Reparos", rep], ["Veículo", tipo], ["Produto", prod && prod.replace(/\/+$/, "")]].filter((x) => x[1] !== "" && x[1] != null && x[1] !== undefined);
+    if (!it.length) return "";
+    return `<div class="pg-ficha" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px;font-size:13px;">${it.map((x) => `<div><span style="color:var(--text-faint);">${x[0]}:</span> <b>${escapeHtml(String(x[1]))}</b></div>`).join("")}</div>`;
+  }
   function pneuGrafHtml() {
     const pneu = pgraf.pneu, sel = pgraf.sel;
     const ev = pneuSerie(pneu);
@@ -2679,7 +2696,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       <div class="table-wrap est-scroll" style="margin:0;"><table class="est-tbl"><thead><tr><th>Data</th><th>Veículo</th><th>Pos.</th><th>Sulco (mm)</th><th>Pressão (psi)</th><th>KM</th><th>Rodou</th><th class="c">Reformas</th><th class="c">Reparos</th><th>Operador</th><th></th></tr></thead><tbody>${lin}</tbody></table></div>
       <div class="table-note">Clique numa linha da tabela para destacar aquela inspeção nos dois gráficos (clique de novo para soltar). Sulco: vermelho ≤ 3mm, amarelo ≤ 5mm. Pressão: a cor do ponto é a faixa (muito baixa, baixa, correta, alta, muito alta) e a faixa verde é 98–103% do padrão. A linha roxa tracejada marca reforma (o nº de reformas aumentou ou a banda mudou). Sulco que sobe e desce sem reforma indica desgaste irregular ou inspeção que não pegou o ponto de menor sulco. <strong>KM</strong> = odômetro do veículo na inspeção (no gráfico, em mil km, embaixo de cada data); <strong>Rodou</strong> = KM desta leitura menos o da leitura anterior do pneu (só quando o pneu estava no mesmo veículo). <strong>Reformas</strong> e <strong>Reparos</strong> = a "foto" do pneu naquela inspeção; "—" = não guardado (reformas e KM só de agosto/2026 em diante; reparos só desde 26/11/2026).</div>`;
     const tabs = temTraj ? `<div class="pg-tabs"><button type="button" class="pg-tab ${aba === "insp" ? "on" : ""}" data-pgraf-aba="insp">Sulco e pressão (${ev.length})</button><button type="button" class="pg-tab ${aba === "traj" ? "on" : ""}" data-pgraf-aba="traj">Trajetória do pneu${histPneuDe(pneu) ? " (" + histPneuDe(pneu).length + ")" : ""}</button></div>` : "";
-    return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><h3 style="margin:0;font-size:20px;">Evolução do pneu ${escapeHtml(String(pneu))}</h3><div class="est-grp-sub">${ev.length ? `${escapeHtml(ult.veiculo || "")} ${ult.posicao ? "· posição " + escapeHtml(ult.posicao) : ""} ${ult.filial ? "· " + escapeHtml(filialSigla(ult.filial)) : ""} · ${ev.length} leitura(s)` : escapeHtml((hpSituacao(pneu, ev) || {}).txt || "sem leituras de inspeção")}</div></div><button type="button" class="btn btn-sm" data-pgraf-fechar>Fechar ✕</button></div>
+    return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><h3 style="margin:0;font-size:20px;">Evolução do pneu ${escapeHtml(String(pneu))}</h3><div class="est-grp-sub">${ev.length ? `${escapeHtml(ult.veiculo || "")} ${ult.posicao ? "· posição " + escapeHtml(ult.posicao) : ""} ${ult.filial ? "· " + escapeHtml(filialSigla(ult.filial)) : ""} · ${ev.length} leitura(s)` : escapeHtml((hpSituacao(pneu, ev) || {}).txt || "sem leituras de inspeção")}</div>${pneuFichaHtml(pneu, ev)}</div><button type="button" class="btn btn-sm" data-pgraf-fechar>Fechar ✕</button></div>
       ${tabs}${aba === "traj" && temTraj ? pneuTrajHtml(pneu, ev) : corpoInsp}`;
   }
   function pneuGrafPintar() {
