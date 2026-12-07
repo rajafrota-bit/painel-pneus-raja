@@ -157,10 +157,11 @@
   .fm-item:hover { background: rgba(255,255,255,.07); }
   .fm-item input { width: auto; min-width: 0; margin: 0; }
   .fm-all { border-bottom: 1px solid var(--border, #333); margin-bottom: 4px; font-weight: 700; }
-  .search-slot { display: inline-block; }
-  .search-wrap.flut { position: fixed; top: 10px; right: 22px; z-index: 40; background: var(--bg-elev, #1a1d23); border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.55); border: 1px solid var(--border); }
-  .search-wrap.flut svg { left: 15px; }
-  @media (max-width: 920px) { .search-wrap.flut { top: 8px; right: 10px; left: 64px; } .search-wrap.flut input { width: 100%; } }
+  #busca-flut { display: none; position: fixed; top: 10px; right: 22px; z-index: 70; background: var(--bg-elev, #1a1d23); border: 1px solid var(--border-strong, #444); border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
+  #busca-flut.on { display: block; }
+  #busca-flut svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
+  #busca-flut input { padding-left: 30px; min-width: 200px; width: 220px; }
+  @media (max-width: 920px) { #busca-flut { left: 64px; right: 10px; top: 8px; } #busca-flut input { width: 100%; } }
   .search-wrap { position: relative; }
   .search-wrap svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
   .search-wrap input { padding-left: 30px; min-width: 170px; }
@@ -4258,6 +4259,47 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     if (n) toast(`${n} ação(ões) gerada(s) automaticamente no plano.`);
     render();
   }
+  // Veículos bloqueados: cria no plano a ação de cada laudo bloqueante pendente e já a conclui (veículo vira "resolvido").
+  let resolvendoBloq = false;
+  async function planoResolverBloqueio(placa) {
+    if (resolvendoBloq) return;
+    const v = planoBloqueados(true).get(placa); if (!v) return;
+    const pend = v.laudos.filter((l) => !l.manual && !l.resolvido);
+    if (!pend.length) return;
+    if (!state.planoAutor) { const n = window.prompt("Seu nome (aparece como quem concluiu a ação):", ""); if (n === null || !n.trim()) return; state.planoAutor = n.trim(); lsSet("raja_plano_autor", state.planoAutor); }
+    const resumo = pend.map((l) => `• Laudo ${l.codigo} – ${l.map.acao}${l.pneu !== "" ? ` (pneu ${l.pneu})` : ""}`).join("\n");
+    if (!window.confirm(`Registrar como RESOLVIDA a ação de ${placa}?\n\n${resumo}\n\nO veículo fica em amarelo até a próxima inspeção. Se o laudo continuar na inspeção seguinte, o bloqueio volta.`)) return;
+    resolvendoBloq = true;
+    try {
+      const itens = pend.map((l) => ({ texto: `[Auto · Laudo ${l.codigo}] ${l.map.acao}`, pneus: String(l.pneu) }));
+      let plano = PlanoStore.planos.find((p) => p.placa === placa && PLANO_ABERTOS.indexOf(p.status) >= 0);
+      let ok;
+      if (plano) {
+        const antes = new Set(PlanoStore.itens.map((i) => i.id));
+        ok = await PlanoStore.exec("itens_add", { planoId: plano.id, itens });
+        if (!ok && /desconhecida/i.test(PlanoStore.erro || "")) { ok = true; for (const it of itens) { if (!(await PlanoStore.exec("item_add", { planoId: plano.id, ...it }))) { ok = false; break; } } }
+        if (ok) plano = { id: plano.id, antes };
+      } else {
+        const info = planoVeiculos().get(limpaPlaca(placa)) || {};
+        const novo = { id: "", placa, filial: v.filial || info.filial || "", tipo: info.tipo || "", prioridade: pend[0].map.prio, responsavel: "", prazo: "", status: "Aberto", origem: "Ação resolvida pelo painel de bloqueados", criadoPor: state.planoAutor };
+        ok = await PlanoStore.exec("plano_save", { plano: novo, itens });
+        if (ok) plano = { id: null, antes: new Set() };
+      }
+      if (!ok) { toast(PlanoStore.erro || "Não foi possível gravar a ação."); return; }
+      // conclui as ações recém-criadas (uma por laudo+pneu)
+      let feitas = 0;
+      for (const it of itens) {
+        const alvo = PlanoStore.itens.find((x) => !x.feito && x.texto === it.texto && String(x.pneus || "").trim() === it.pneus && !plano.antes.has(x.id) && (PlanoStore.planos.find((q) => q.id === x.planoId) || {}).placa === placa);
+        if (!alvo) continue;
+        alvo.feito = true; alvo.feitoEm = new Date().toISOString(); alvo.feitoPor = state.planoAutor;
+        if (await PlanoStore.exec("item_toggle", { id: alvo.id, feito: true, autor: state.planoAutor })) feitas++;
+        else { const again = PlanoStore.itens.find((x) => x.id === alvo.id); if (again) { again.feito = false; again.feitoEm = ""; again.feitoPor = ""; } }
+      }
+      toast(feitas === itens.length ? `${placa}: ação registrada como resolvida.` : `${feitas} de ${itens.length} ação(ões) concluída(s). Abra o plano e conclua o restante.`);
+    } finally { resolvendoBloq = false; }
+    render();
+  }
+
   async function planoDispensarSugestoes(placa, chave) {
     const v = planoSugestoes(false).find((x) => x.placa === placa); if (!v) return;
     const chaves = [];
@@ -4332,7 +4374,9 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const listaLaudos = `<div class="blq-laudos"><div class="detail-plate-label" style="margin-top:12px;">Laudos que bloqueiam</div>${Array.from(porCod.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([cod, g]) =>
       `<div class="blq-laudo"><span class="sug-cod">${escapeHtml(cod)}</span> – ${escapeHtml(g.map.acao)}<span class="sug-meta">${escapeHtml(g.map.desc)} · ${g.pneus.length ? `pneu${g.pneus.length > 1 ? "s" : ""} ${escapeHtml(g.pneus.join(", "))}` : "veículo todo"}${g.manual ? " · bloqueio manual (plano de ação)" : ""}${g.resolvido ? " · ✔ ação concluída" : ""}</span></div>`).join("")}</div>`;
     const tagRes = v.resolvido ? `<div style="margin-top:8px;"><span class="pill pill-warning">${TAG_RESOLVIDO}</span></div>` : "";
-    const cabecL = cabec + tagRes + listaLaudos;
+    const pendAuto = v.laudos.filter((l) => !l.manual && !l.resolvido).length;
+    const btnRes = pendAuto ? `<div style="margin-top:10px;"><button type="button" class="btn btn-sm btn-primary" data-blq-resolver="${escapeHtml(v.placa)}" title="Cria no plano a ação de cada laudo que bloqueia e já a marca como concluída. O veículo passa para amarelo até a próxima inspeção.">✔ Registrar ação resolvida</button></div>` : "";
+    const cabecL = cabec + tagRes + listaLaudos + btnRes;
     if (!mapa) return `${cabecL}<div class="detail-empty">Sem dados de pneus deste veículo nos relatórios atuais.</div>`;
     const marca = new Map();
     laudosAplicados().filter((l) => limpaPlaca(l.veiculo) === placa && LAUDO_MAP[l.codigo]).forEach((l) => {
@@ -4479,6 +4523,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   }
   function bindBloqueados() {
     if (state.panel !== "bloqueados") return;
+    document.querySelectorAll("[data-blq-resolver]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); planoResolverBloqueio(b.getAttribute("data-blq-resolver")); }));
     document.querySelectorAll("[data-blq-placa]").forEach((tr) => tr.addEventListener("click", () => {
       const pl = tr.getAttribute("data-blq-placa"); if (pl !== state.blqSel) { state.blqObsEd = null; state.blqObsRasc = null; } state.blqObsAberto = tr.classList.contains("obs-item") ? pl : null; state.blqSel = pl; render();
     }));
@@ -5000,7 +5045,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const det = `<tr class="plano-detail-row"><td colspan="11">
       <div class="plano-detail com-mapa">
         <div>
-          <div class="card-title">Ações do plano</div>
+          <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">Ações do plano${planoItens(p.id).filter((i) => !i.feito).length > 1 ? `<button class="btn btn-sm btn-primary" data-plano-concluir-todas="${escapeHtml(p.id)}" style="text-transform:none;letter-spacing:0;">✔ Concluir todas (${planoItens(p.id).filter((i) => !i.feito).length})</button>` : ""}</div>
           <div class="chart-hint">Criado por ${escapeHtml(p.criadoPor || "—")} em ${escapeHtml(fmtDataHora(p.criadoEm))}${p.origem ? ` · origem: ${escapeHtml(p.origem)}` : ""}${p.concluidoEm ? ` · concluído em ${escapeHtml(fmtDataHora(p.concluidoEm))}` : ""}</div>
           ${planoDuplicadas(p.id).length ? `<div class="banner banner-warn" style="margin:6px 0;">⚠ ${planoDuplicadas(p.id).length} ação(ões) automática(s) repetida(s) neste plano. <button class="btn btn-sm" data-plano-dedup="${escapeHtml(p.id)}">Remover repetidas</button></div>` : ""}
           ${checklist}
@@ -5212,6 +5257,24 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     render();
   }
 
+  // Conclui de uma vez todas as ações pendentes do plano (uma confirmação só).
+  async function planoConcluirTodas(planoId) {
+    const pend = planoItens(planoId).filter((i) => !i.feito);
+    if (!pend.length) return;
+    if (!window.confirm(`Concluir as ${pend.length} ações pendentes deste plano de uma vez?`)) return;
+    const quem = state.planoAutor, agora = new Date().toISOString();
+    const antes = pend.map((it) => ({ it, feito: it.feito, feitoEm: it.feitoEm, feitoPor: it.feitoPor }));
+    pend.forEach((it) => { it.feito = true; it.feitoEm = agora; it.feitoPor = quem; });
+    render();
+    let falhas = 0;
+    for (const it of pend) {
+      const ok = await PlanoStore.exec("item_toggle", { id: it.id, feito: true, autor: quem });
+      if (!ok) { falhas++; const o = antes.find((x) => x.it === it); const again = PlanoStore.itens.find((i) => i.id === it.id); if (again && o) Object.assign(again, { feito: o.feito, feitoEm: o.feitoEm, feitoPor: o.feitoPor }); }
+    }
+    if (falhas) toast(`${pend.length - falhas} concluída(s); ${falhas} não foi(ram) salva(s) — tente de novo.`); else toast(`${pend.length} ações concluídas.`);
+    render();
+  }
+
   // Troca a data de conclusão de uma ação já criada: aparece na hora (otimista) e confirma na base.
   async function planoItemPrazo(itemId, prazo) {
     const it = PlanoStore.itens.find((i) => i.id === itemId);
@@ -5400,6 +5463,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     on("[data-plano-edit]", "click", (ev) => planoEditar(ev.currentTarget.getAttribute("data-plano-edit")));
     on("[data-plano-del]", "click", (ev) => planoExcluir(ev.currentTarget.getAttribute("data-plano-del")));
     on("[data-item-toggle]", "click", (ev) => planoItemToggle(ev.currentTarget.getAttribute("data-item-toggle"), ev.currentTarget.getAttribute("data-feito") === "1"));
+    on("[data-plano-concluir-todas]", "click", (ev) => planoConcluirTodas(ev.currentTarget.getAttribute("data-plano-concluir-todas")));
     on("[data-plano-dedup]", "click", (ev) => planoRemoverDuplicadas(ev.currentTarget.getAttribute("data-plano-dedup")));
     on("[data-item-del]", "click", (ev) => planoItemDel(ev.currentTarget.getAttribute("data-item-del")));
     on("[data-item-bloq]", "change", (ev) => planoItemBloquear(ev.currentTarget.getAttribute("data-item-bloq"), ev.currentTarget.value));
@@ -5939,7 +6003,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
         <div class="toolbar">
           ${extraControl || ""}
           ${showFilial ? filialMultiSelectHtml(filiais) : ""}
-          <div class="search-slot"><div class="search-wrap">${ICONS.search}<input id="ctl-busca" placeholder="Buscar placa" value="${escapeHtml(state.busca)}"></div></div>
+          <div class="search-wrap">${ICONS.search}<input id="ctl-busca" placeholder="Buscar placa" value="${escapeHtml(state.busca)}"></div>
         </div>
       </div>`;
   }
@@ -5979,17 +6043,21 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   // ------------------------------------------------------------------
   // Render + eventos
   // ------------------------------------------------------------------
-  // Barra de busca flutuante: ao rolar além do cabeçalho, ela fica fixa no topo da tela.
+  // Barra de busca flutuante: depois de rolar a página, uma cópia da busca fica fixa no topo da tela.
   function buscaFlutuar() {
     try {
-      const slot = document.querySelector(".search-slot"); if (!slot) return;
-      const w = slot.querySelector(".search-wrap"); if (!w) return;
-      const fl = w.classList.contains("flut");
-      if (!fl) { slot.style.width = slot.offsetWidth + "px"; slot.style.height = slot.offsetHeight + "px"; }
-      const r = slot.getBoundingClientRect();
-      const deve = r.bottom < 0;
-      if (deve && !fl) { w.classList.add("flut"); }
-      else if (!deve && fl) { w.classList.remove("flut"); }
+      let f = document.getElementById("busca-flut");
+      if (!f) {
+        f = document.createElement("div"); f.id = "busca-flut";
+        f.innerHTML = `<div class="search-wrap">${ICONS.search}<input id="ctl-busca-f" placeholder="Buscar placa"></div>`;
+        document.body.appendChild(f);
+        f.querySelector("input").addEventListener("input", (e) => { state.busca = e.target.value; render(); const n = document.getElementById("ctl-busca-f"); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (x) {} } });
+      }
+      const orig = document.getElementById("ctl-busca"), inp = f.querySelector("input");
+      if (orig) inp.placeholder = orig.placeholder || "Buscar placa";
+      if (inp.value !== (state.busca || "")) inp.value = state.busca || "";
+      const mostrar = !!orig && (window.scrollY || document.documentElement.scrollTop || 0) > 140;
+      f.classList.toggle("on", mostrar);
     } catch (e) {}
   }
   if (!window.__buscaFlut) { window.__buscaFlut = true; window.addEventListener("scroll", () => buscaFlutuar(), { passive: true }); window.addEventListener("resize", () => buscaFlutuar()); }
