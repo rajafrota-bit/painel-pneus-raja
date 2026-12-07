@@ -157,6 +157,10 @@
   .fm-item:hover { background: rgba(255,255,255,.07); }
   .fm-item input { width: auto; min-width: 0; margin: 0; }
   .fm-all { border-bottom: 1px solid var(--border, #333); margin-bottom: 4px; font-weight: 700; }
+  .search-slot { display: inline-block; }
+  .search-wrap.flut { position: fixed; top: 10px; right: 22px; z-index: 40; background: var(--bg-elev, #1a1d23); border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.55); border: 1px solid var(--border); }
+  .search-wrap.flut svg { left: 15px; }
+  @media (max-width: 920px) { .search-wrap.flut { top: 8px; right: 10px; left: 64px; } .search-wrap.flut input { width: 100%; } }
   .search-wrap { position: relative; }
   .search-wrap svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
   .search-wrap input { padding-left: 30px; min-width: 170px; }
@@ -5935,7 +5939,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
         <div class="toolbar">
           ${extraControl || ""}
           ${showFilial ? filialMultiSelectHtml(filiais) : ""}
-          <div class="search-wrap">${ICONS.search}<input id="ctl-busca" placeholder="Buscar placa" value="${escapeHtml(state.busca)}"></div>
+          <div class="search-slot"><div class="search-wrap">${ICONS.search}<input id="ctl-busca" placeholder="Buscar placa" value="${escapeHtml(state.busca)}"></div></div>
         </div>
       </div>`;
   }
@@ -5975,6 +5979,20 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   // ------------------------------------------------------------------
   // Render + eventos
   // ------------------------------------------------------------------
+  // Barra de busca flutuante: ao rolar além do cabeçalho, ela fica fixa no topo da tela.
+  function buscaFlutuar() {
+    try {
+      const slot = document.querySelector(".search-slot"); if (!slot) return;
+      const w = slot.querySelector(".search-wrap"); if (!w) return;
+      const fl = w.classList.contains("flut");
+      if (!fl) { slot.style.width = slot.offsetWidth + "px"; slot.style.height = slot.offsetHeight + "px"; }
+      const r = slot.getBoundingClientRect();
+      const deve = r.bottom < 0;
+      if (deve && !fl) { w.classList.add("flut"); }
+      else if (!deve && fl) { w.classList.remove("flut"); }
+    } catch (e) {}
+  }
+  if (!window.__buscaFlut) { window.__buscaFlut = true; window.addEventListener("scroll", () => buscaFlutuar(), { passive: true }); window.addEventListener("resize", () => buscaFlutuar()); }
   function render() {
     // Todo clique (quadro, barra, filial, etc.) passa por aqui, e recriar o innerHTML de
     // #main/#sidebar do zero reseta a rolagem (a página "sobe" sozinha — bug reportado pelo
@@ -5998,6 +6016,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
 
     bindNav();
     bindToolbar();
+    buscaFlutuar();
     bindSortHeaders();
     bindSulcoRows();
     bindVaziasRows();
