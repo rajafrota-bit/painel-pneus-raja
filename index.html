@@ -2108,7 +2108,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return `<div class="card detail-card">
       <div class="detail-plate-label">Veículo selecionado</div>
       <div class="detail-plate">${escapeHtml(v.veiculo)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>${calibLinhaHtml(v.veiculo)}
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>
       ${pillSulco}
       ${bannerSulco}
       <div style="margin:12px 0 2px;"><button class="btn btn-sm" data-hist-abrir="sulco" data-hist-placa="${escapeHtml(v.veiculo)}">Ver inspeções anteriores</button></div>
@@ -2226,7 +2226,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return `<div class="card detail-card">
       <div class="detail-plate-label">Veículo selecionado</div>
       <div class="detail-plate">${escapeHtml(v.veiculo)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc || "—")}</div>${calibLinhaHtml(v.veiculo)}
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc || "—")}</div>
       ${pillPressao}
       ${bannerPressao}
       <div style="margin:12px 0 2px;"><button class="btn btn-sm" data-hist-abrir="pressao" data-hist-placa="${escapeHtml(v.veiculo)}">Ver inspeções anteriores</button></div>
@@ -3553,12 +3553,14 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   function planoOperadorHtml(mapa) {
     if (!mapa || !mapa.placa) return "";
     const ps = DATA.pressaoTires.concat(DATA.pressaoOutros || []).filter((t) => limpaPlaca(t.veiculo) === mapa.placa && t.dataInsp);
-    if (!ps.length) return "";
+    const estilo = 'font-size:12px;color:var(--text-dim);margin:8px 0 4px;';
+    if (!ps.length) { const c0 = calibMapaTxt(mapa.placa, ""); return c0 ? `<div class="map-operador" style="${estilo}">${c0}</div>` : ""; }
     const mx = ps.reduce((m, t) => (t.dataInsp > m ? t.dataInsp : m), "");
     const ops = [];
     ps.filter((t) => t.dataInsp === mx).forEach((t) => { const o = t.operador || "Não informado"; if (ops.indexOf(o) < 0) ops.push(o); });
     const d = String(mx).slice(0, 10).split("-").reverse().join("/");
-    return `<div class="map-operador" style="font-size:12px;color:var(--text-dim);margin:8px 0 4px;">Inspecionado por <strong>${ops.map(escapeHtml).join(", ")}</strong> · inspeção em ${d}</div>`;
+    const c = calibMapaTxt(mapa.placa, String(mx).slice(0, 10));
+    return `<div class="map-operador" style="${estilo}">Inspecionado por <strong>${ops.map(escapeHtml).join(", ")}</strong> · inspeção em ${d}${c ? `<br>${c}` : ""}</div>`;
   }
   function planoVehicleMap(placa, pref) {
     // inclui os pneus de veículos sem sulco baixo / posições sem leitura no mês (modo "Todos os veículos")
@@ -4154,7 +4156,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const tiresU = mapaUnificadoTires(limpaPlaca(v.placa));
     const mapa = tiresU.length ? { placa: limpaPlaca(v.placa), tires: tiresU, fonte: "sulco + pressão" } : null;
     const cabec = `<div class="detail-plate-label">Veículo selecionado</div><div class="detail-plate">${escapeHtml(v.placa)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${v.tipo ? ` · ${escapeHtml(v.tipo)}` : ""}</div>${calibLinhaHtml(v.placa)}`;
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${v.tipo ? ` · ${escapeHtml(v.tipo)}` : ""}</div>`;
     if (!mapa) return `${cabec}<div class="detail-empty">Sem dados de pneus deste veículo nos relatórios atuais.</div>`;
     const marca = new Map();
     v.sugs.forEach((s) => s.itens.forEach((it) => {
@@ -4371,7 +4373,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const mapa = tiresU.length ? { placa, tires: tiresU } : null;
     const info = planoVeiculos().get(placa);
     const cabec = `<div class="detail-plate-label">Veículo selecionado</div><div class="detail-plate">${escapeHtml(v.placa)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${info && info.tipo ? ` · ${escapeHtml(info.tipo)}` : ""}</div>${calibLinhaHtml(v.placa)}`;
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${info && info.tipo ? ` · ${escapeHtml(info.tipo)}` : ""}</div>`;
     // Laudos que geram o bloqueio (um por código; pneus entre parênteses)
     const porCod = new Map();
     v.laudos.forEach((l) => { if (!porCod.has(l.codigo)) porCod.set(l.codigo, { map: l.map, pneus: [], resolvido: true, manual: !!l.manual }); const g = porCod.get(l.codigo); if (!l.resolvido) g.resolvido = false; if (l.pneu !== "" && g.pneus.indexOf(String(l.pneu)) < 0) g.pneus.push(String(l.pneu)); });
@@ -5112,7 +5114,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     else lado = `<div class="card detail-card">
         <div class="detail-plate-label">Veículo do plano</div>
         <div class="detail-plate">${escapeHtml(info.placa)}</div>
-        <div class="detail-sub">${escapeHtml(filialSigla(info.filial))} — ${escapeHtml(filialFullName(info.filial))} · ${escapeHtml(info.tipo || "—")}</div>${calibLinhaHtml(info.placa)}
+        <div class="detail-sub">${escapeHtml(filialSigla(info.filial))} — ${escapeHtml(filialFullName(info.filial))} · ${escapeHtml(info.tipo || "—")}</div>
         ${mapa ? `<div class="card-title" style="margin-top:18px;">Esquema do veículo <span style="color:var(--text-faint)">· ${mapa.fonte}</span></div>
           ${mapa.temSulco && mapa.temPressao ? `<div class="seg-group" style="margin-top:8px;align-self:flex-start;width:fit-content;">
             <button class="seg-btn ${mapa.atual === "sulco" ? "active" : ""}" data-mapa="sulco">Sulco</button>
@@ -5693,6 +5695,16 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       if (mudou && Date.now() - _ultimaDigitacao > 3000) render();
     } catch (e) { /* sem rede / base fora do ar: o painel segue sem a linha de calibragem */ }
     finally { CalibStore.carregando = false; }
+  }
+  // Texto curto da última calibragem para a linha da inspeção; `inspIso` = data da última inspeção (compara antes/depois).
+  function calibMapaTxt(placa, inspIso) {
+    if (!CalibStore.ok) return "";
+    const c = CalibStore.map[limpaPlaca(placa)];
+    if (!c) return `Calibragem: <strong>nenhum registro</strong>`;
+    const dias = Math.floor((Date.now() - new Date(c.data + "T12:00:00").getTime()) / 86400000);
+    const rel = dias <= 0 ? "hoje" : dias === 1 ? "há 1 dia" : `há ${dias} dias`;
+    const pos = !inspIso ? "" : c.data > inspIso ? " · depois da inspeção" : c.data === inspIso ? " · no dia da inspeção" : " · antes da inspeção";
+    return `Última calibragem em <strong>${escapeHtml(fmtDate(c.data))}</strong> (${rel})${pos}${c.resp ? ` · ${escapeHtml(c.resp)}` : ""}`;
   }
   function calibLinhaHtml(placa) {
     if (!CalibStore.ok) return "";
