@@ -165,9 +165,10 @@
   .fm-all { border-bottom: 1px solid var(--border, #333); margin-bottom: 4px; font-weight: 700; }
   #busca-flut { display: none; position: fixed; top: 10px; right: 22px; z-index: 70; background: var(--bg-elev, #1a1d23); border: 1px solid var(--border-strong, #444); border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
   #busca-flut.on { display: block; }
+  body:has(#sidebar.open) #busca-flut { display: none; }
   #busca-flut svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
   #busca-flut input { padding-left: 30px; min-width: 200px; width: 220px; }
-  @media (max-width: 920px) { #busca-flut { left: 64px; right: 10px; top: 8px; } #busca-flut input { width: 100%; } }
+  @media (max-width: 920px) { #busca-flut { left: 118px; right: 10px; top: 6px; padding: 3px; box-shadow: none; } #busca-flut input { width: 100%; min-width: 0; } .panel-header .search-wrap { display: none; } }
   .search-wrap { position: relative; }
   .search-wrap svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
   .search-wrap input { padding-left: 30px; min-width: 170px; }
@@ -1937,7 +1938,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     }
     const status = tireStatus(t.sulco);
     const rr = reformaReparoInfo(t);
-    const tituloChip = `${t.posicao} · Pneu ${t.pneu}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""}`;
+    const tituloChip = `${t.posicao} · Pneu ${t.pneu}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""}${t.dot ? ` · DOT ${t.dot}` : ""}`;
     return `<div class="tire-chip" style="border-color:${tireColor(status)};background:${tireBg(status)}" title="${escapeHtml(tituloChip)}" data-pneu="${escapeHtml(t.pneu)}" data-posicao="${escapeHtml(t.posicao)}" data-sulco="${t.sulco != null ? t.sulco.toFixed(1) : ""}">
       <div class="tire-chip-val" style="color:${tireColor(status)}">${t.sulco != null ? t.sulco.toFixed(1) : "—"}</div>
       <div class="tire-chip-pos">${escapeHtml(t.posicao)}</div>
@@ -1970,7 +1971,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const valorTxt = t.semLeitura ? "0" : (t.pressaoAtual != null ? `${t.pressaoAtual}` : "—");
     const pctTxt = t.pctPadrao != null ? ` · ${t.pctPadrao}% do padrão` : "";
     const detalhePsi = t.semLeitura ? "sem leitura registrada" : (t.padraoPsi != null ? `padrão ${t.padraoPsi} psi${pctTxt}` : "");
-    const titulo = `${t.posicao} · Pneu ${t.pneu || "—"}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""} · ${label}${detalhePsi ? ` · ${detalhePsi}` : ""} · inspecionado por: ${t.operador || "Não informado"}`;
+    const titulo = `${t.posicao} · Pneu ${t.pneu || "—"}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""}${t.dot ? ` · DOT ${t.dot}` : ""} · ${label}${detalhePsi ? ` · ${detalhePsi}` : ""} · inspecionado por: ${t.operador || "Não informado"}`;
     return `<div class="tire-chip" style="border-color:${color};background:${color}22" title="${escapeHtml(titulo)}" data-pneu="${escapeHtml(t.pneu || "")}" data-posicao="${escapeHtml(t.posicao)}" data-psi="${t.pressaoAtual != null ? t.pressaoAtual : ""}">
       <div class="tire-chip-val" style="color:${color};">${valorTxt}</div>
       <div class="tire-chip-pos">${escapeHtml(t.posicao)}</div>
@@ -2018,7 +2019,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     else { const k = t.semLeitura ? "zero" : t.faixa; psiCor = FAIXA_PRESSAO_TONE[k] || null; psiTxt = t.semLeitura ? "0" : (t.pressaoAtual != null ? String(t.pressaoAtual) : "—"); }
     const faixaLbl = t.semPressao ? "sem leitura de pressão deste pneu" : t.semPadrao ? "medida sem padrão de pressão" : (FAIXA_PRESSAO_LABEL[t.semLeitura ? "zero" : t.faixa] || "");
     const rr = reformaReparoInfo(t);
-    const titulo = `${t.posicao} · Pneu ${t.pneu || "—"}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""} · sulco ${sulTxt} mm · pressão ${psiTxt} psi${faixaLbl ? ` (${faixaLbl})` : ""}${t.padraoPsi != null ? ` · padrão ${t.padraoPsi} psi` : ""}${t.pctPadrao != null ? ` · ${t.pctPadrao}% do padrão` : ""}${t.operador ? ` · inspecionado por: ${t.operador}` : ""}`;
+    const titulo = `${t.posicao} · Pneu ${t.pneu || "—"}${t.produto ? ` · ${t.produto}` : ""}${t.banda ? ` · banda: ${t.banda}` : ""}${t.dot ? ` · DOT ${t.dot}` : ""} · sulco ${sulTxt} mm · pressão ${psiTxt} psi${faixaLbl ? ` (${faixaLbl})` : ""}${t.padraoPsi != null ? ` · padrão ${t.padraoPsi} psi` : ""}${t.pctPadrao != null ? ` · ${t.pctPadrao}% do padrão` : ""}${t.operador ? ` · inspecionado por: ${t.operador}` : ""}`;
     const dataAttr = st !== "ok" && t.sulco != null ? `data-sulco="${Number(t.sulco).toFixed(1)}"` : (t.pressaoAtual != null ? `data-psi="${t.pressaoAtual}"` : "");
     return `<div class="tire-chip tcu" style="border-color:${bord};background:${bg}" title="${escapeHtml(titulo)}" data-pneu="${escapeHtml(t.pneu || "")}" data-posicao="${escapeHtml(t.posicao)}" ${dataAttr}>
       <div class="tcu-fogo">${escapeHtml(t.pneu || "—")}</div>
@@ -2687,7 +2688,10 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const ref = ult.reformas != null ? ult.reformas : (est ? est.reformas : outro.reformas);
     const rep = ult.reparos != null ? ult.reparos : outro.reparos;
     const tipo = ult.tipoDesc || outro.tipoDesc || "";
-    const it = [["Medida", medida], ["Marca", marca], ["Modelo", modelo], ["Banda", String(banda).replace(/\//g, " ")], ["Reformas", ref], ["Reparos", rep], ["Veículo", tipo], ["Produto", prod && prod.replace(/\/+$/, "")]].filter((x) => x[1] !== "" && x[1] != null && x[1] !== undefined);
+    const prDot = (DATA.pressaoTires || []).find((t) => String(t.pneu) === String(pneu) && t.dot) || {};
+    const dotRaw = (est && est.dot) || ult.dot || outro.dot || prDot.dot || "";
+    const dot = /^\d{4}$/.test(dotRaw) ? `${dotRaw} (sem. ${dotRaw.slice(0, 2)}/20${dotRaw.slice(2)})` : dotRaw;
+    const it = [["Medida", medida], ["Marca", marca], ["Modelo", modelo], ["DOT", dot], ["Banda", String(banda).replace(/\//g, " ")], ["Reformas", ref], ["Reparos", rep], ["Veículo", tipo], ["Produto", prod && prod.replace(/\/+$/, "")]].filter((x) => x[1] !== "" && x[1] != null && x[1] !== undefined);
     if (!it.length) return "";
     return `<div class="pg-ficha" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px;font-size:13px;">${it.map((x) => `<div><span style="color:var(--text-faint);">${x[0]}:</span> <b>${escapeHtml(String(x[1]))}</b></div>`).join("")}</div>`;
   }
@@ -6064,7 +6068,8 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       const orig = document.getElementById("ctl-busca"), inp = f.querySelector("input");
       if (orig) inp.placeholder = orig.placeholder || "Buscar placa";
       if (inp.value !== (state.busca || "")) inp.value = state.busca || "";
-      const mostrar = !!orig && (window.scrollY || document.documentElement.scrollTop || 0) > 140;
+      const movel = !!(window.matchMedia && window.matchMedia("(max-width: 920px)").matches);
+      const mostrar = !!orig && (movel || (window.scrollY || document.documentElement.scrollTop || 0) > 140);
       f.classList.toggle("on", mostrar);
     } catch (e) {}
   }
