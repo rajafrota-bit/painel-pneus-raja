@@ -5727,7 +5727,8 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     if (PlanoStore.modo === "api") { PlanoStore.carregando = true; render(); }
     await PlanoStore.carregar();
     render();
-    calibCarregar(); setInterval(calibCarregar, 5 * 60 * 1000);
+    calibCarregar(); setInterval(calibCarregar, 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) calibCarregar(); });
   }
 
   function emptyRow(colspan, msg) { return `<tr class="empty-row"><td colspan="${colspan}">${escapeHtml(msg)}</td></tr>`; }
