@@ -2108,7 +2108,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return `<div class="card detail-card">
       <div class="detail-plate-label">Veículo selecionado</div>
       <div class="detail-plate">${escapeHtml(v.veiculo)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>${calibLinhaHtml(v.veiculo)}
       ${pillSulco}
       ${bannerSulco}
       <div style="margin:12px 0 2px;"><button class="btn btn-sm" data-hist-abrir="sulco" data-hist-placa="${escapeHtml(v.veiculo)}">Ver inspeções anteriores</button></div>
@@ -2190,7 +2190,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return `<div class="card detail-card">
       <div class="detail-plate-label">Veículo selecionado</div>
       <div class="detail-plate">${escapeHtml(v.placa)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc)}${v.odometro ? ` · ${fmtInt(v.odometro)} km` : ""}</div>${calibLinhaHtml(v.placa)}
       ${severityPill("danger", `${v.posicoes.length} posição(ões) vazia(s)`)}
       <div class="card-title" style="margin-top:18px;">Esquema do veículo <span style="color:var(--danger)">· ${escapeHtml(v.tipoDesc)}</span></div>
       ${renderTireDiagram(vehicle)}
@@ -2226,7 +2226,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     return `<div class="card detail-card">
       <div class="detail-plate-label">Veículo selecionado</div>
       <div class="detail-plate">${escapeHtml(v.veiculo)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc || "—")}</div>
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))} · ${escapeHtml(v.tipoDesc || "—")}</div>${calibLinhaHtml(v.veiculo)}
       ${pillPressao}
       ${bannerPressao}
       <div style="margin:12px 0 2px;"><button class="btn btn-sm" data-hist-abrir="pressao" data-hist-placa="${escapeHtml(v.veiculo)}">Ver inspeções anteriores</button></div>
@@ -2685,7 +2685,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const prDot = (DATA.pressaoTires || []).find((t) => String(t.pneu) === String(pneu) && t.dot) || {};
     const dotRaw = (est && est.dot) || ult.dot || outro.dot || prDot.dot || "";
     const dot = /^\d{4}$/.test(dotRaw) ? `${dotRaw} (sem. ${dotRaw.slice(0, 2)}/20${dotRaw.slice(2)})` : dotRaw;
-    const it = [["Medida", medida], ["Marca", marca], ["Modelo", modelo], ["DOT", dot], ["Banda", String(banda).replace(/\//g, " ")], ["Reformas", ref], ["Reparos", rep], ["Veículo", tipo], ["Produto", prod && prod.replace(/\/+$/, "")]].filter((x) => x[1] !== "" && x[1] != null && x[1] !== undefined);
+    const it = [["Medida", medida], ["Marca", marca], ["Modelo", modelo], ["DOT", dot || "não informado"], ["Banda", String(banda).replace(/\//g, " ")], ["Reformas", ref], ["Reparos", rep], ["Veículo", tipo], ["Produto", prod && prod.replace(/\/+$/, "")]].filter((x) => x[1] !== "" && x[1] != null && x[1] !== undefined);
     if (!it.length) return "";
     return `<div class="pg-ficha" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px;font-size:13px;">${it.map((x) => `<div><span style="color:var(--text-faint);">${x[0]}:</span> <b>${escapeHtml(String(x[1]))}</b></div>`).join("")}</div>`;
   }
@@ -4154,7 +4154,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const tiresU = mapaUnificadoTires(limpaPlaca(v.placa));
     const mapa = tiresU.length ? { placa: limpaPlaca(v.placa), tires: tiresU, fonte: "sulco + pressão" } : null;
     const cabec = `<div class="detail-plate-label">Veículo selecionado</div><div class="detail-plate">${escapeHtml(v.placa)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${v.tipo ? ` · ${escapeHtml(v.tipo)}` : ""}</div>`;
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${v.tipo ? ` · ${escapeHtml(v.tipo)}` : ""}</div>${calibLinhaHtml(v.placa)}`;
     if (!mapa) return `${cabec}<div class="detail-empty">Sem dados de pneus deste veículo nos relatórios atuais.</div>`;
     const marca = new Map();
     v.sugs.forEach((s) => s.itens.forEach((it) => {
@@ -4371,7 +4371,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const mapa = tiresU.length ? { placa, tires: tiresU } : null;
     const info = planoVeiculos().get(placa);
     const cabec = `<div class="detail-plate-label">Veículo selecionado</div><div class="detail-plate">${escapeHtml(v.placa)}</div>
-      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${info && info.tipo ? ` · ${escapeHtml(info.tipo)}` : ""}</div>`;
+      <div class="detail-sub">${escapeHtml(filialSigla(v.filial))} — ${escapeHtml(filialFullName(v.filial))}${info && info.tipo ? ` · ${escapeHtml(info.tipo)}` : ""}</div>${calibLinhaHtml(v.placa)}`;
     // Laudos que geram o bloqueio (um por código; pneus entre parênteses)
     const porCod = new Map();
     v.laudos.forEach((l) => { if (!porCod.has(l.codigo)) porCod.set(l.codigo, { map: l.map, pneus: [], resolvido: true, manual: !!l.manual }); const g = porCod.get(l.codigo); if (!l.resolvido) g.resolvido = false; if (l.pneu !== "" && g.pneus.indexOf(String(l.pneu)) < 0) g.pneus.push(String(l.pneu)); });
@@ -5112,7 +5112,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     else lado = `<div class="card detail-card">
         <div class="detail-plate-label">Veículo do plano</div>
         <div class="detail-plate">${escapeHtml(info.placa)}</div>
-        <div class="detail-sub">${escapeHtml(filialSigla(info.filial))} — ${escapeHtml(filialFullName(info.filial))} · ${escapeHtml(info.tipo || "—")}</div>
+        <div class="detail-sub">${escapeHtml(filialSigla(info.filial))} — ${escapeHtml(filialFullName(info.filial))} · ${escapeHtml(info.tipo || "—")}</div>${calibLinhaHtml(info.placa)}
         ${mapa ? `<div class="card-title" style="margin-top:18px;">Esquema do veículo <span style="color:var(--text-faint)">· ${mapa.fonte}</span></div>
           ${mapa.temSulco && mapa.temPressao ? `<div class="seg-group" style="margin-top:8px;align-self:flex-start;width:fit-content;">
             <button class="seg-btn ${mapa.atual === "sulco" ? "active" : ""}" data-mapa="sulco">Sulco</button>
@@ -5672,11 +5672,43 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     window.addEventListener("scroll", fecharMenuPlano, { passive: true });
   }
 
+  // ---- Calibragem: última data registrada por veículo (mesma base do calibragem.html, só leitura) ----
+  const CALIB_API_URL = "https://script.google.com/macros/s/AKfycbwW9JViBlbDyN6_i2fuw3pD0vkO31OGK54Y10OHSQtzKRl1XzbWQLESp7qCqTotI4U-9Q/exec";
+  const CalibStore = { map: {}, ok: false, n: 0, carregando: false };
+  async function calibCarregar() {
+    if (CalibStore.carregando || !/^https:\/\/script\.google(usercontent)?\.com\//.test(CALIB_API_URL)) return;
+    CalibStore.carregando = true;
+    try {
+      const r = await fetchTL(CALIB_API_URL + "?t=" + Date.now(), 20000);
+      const j = await r.json();
+      if (!j || j.ok === false) return;
+      const m = {}; let n = 0;
+      (j.registros || []).forEach((x) => {
+        if (!x || !x.placa || !/^\d{4}-\d{2}-\d{2}$/.test(x.data || "")) return;
+        const k = limpaPlaca(x.placa); n++;
+        if (!m[k] || x.data > m[k].data) m[k] = { data: x.data, resp: x.responsavel || "" };
+      });
+      const mudou = JSON.stringify(m) !== JSON.stringify(CalibStore.map);
+      CalibStore.map = m; CalibStore.n = n; CalibStore.ok = true;
+      if (mudou && Date.now() - _ultimaDigitacao > 3000) render();
+    } catch (e) { /* sem rede / base fora do ar: o painel segue sem a linha de calibragem */ }
+    finally { CalibStore.carregando = false; }
+  }
+  function calibLinhaHtml(placa) {
+    if (!CalibStore.ok) return "";
+    const c = CalibStore.map[limpaPlaca(placa)];
+    if (!c) return `<div class="detail-sub" style="margin-top:4px;">Calibragem: <b>nenhum registro</b></div>`;
+    const dias = Math.floor((Date.now() - new Date(c.data + "T12:00:00").getTime()) / 86400000);
+    const rel = dias <= 0 ? "hoje" : dias === 1 ? "há 1 dia" : `há ${dias} dias`;
+    return `<div class="detail-sub" style="margin-top:4px;" title="Registro do controle de calibragem${c.resp ? " · " + escapeHtml(c.resp) : ""}">Última calibragem: <b>${escapeHtml(fmtDate(c.data))}</b> · ${rel}</div>`;
+  }
+
   async function planoInit() {
     setupPlanoContextMenu();
     if (PlanoStore.modo === "api") { PlanoStore.carregando = true; render(); }
     await PlanoStore.carregar();
     render();
+    calibCarregar(); setInterval(calibCarregar, 5 * 60 * 1000);
   }
 
   function emptyRow(colspan, msg) { return `<tr class="empty-row"><td colspan="${colspan}">${escapeHtml(msg)}</td></tr>`; }
