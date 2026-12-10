@@ -4221,7 +4221,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       <div class="sug-head"><div><div class="card-title" style="margin:0;">🤖 Ações sugeridas pelos laudos</div>
         <div class="chart-hint">${nAcoes} ação(ões) em ${grupos.length} veículo(s) · laudos da última inspeção de cada pneu (coluna LIP do relatório de Pressão)</div>
         ${(() => { const nn = laudosNovosCount(grupos); const vis = lsGet("raja_laudo_visto") || ""; return nn ? `<div class="sel-info">🔔 <strong>${nn}</strong> sugestão(ões) nova(s) ${vis ? `desde ${escapeHtml(fmtDate(vis))}` : "ainda não vista(s)"} <button class="btn btn-sm" data-laudo-visto>Marcar como visto</button></div>` : ""; })()}</div>
-        <div style="display:flex;gap:8px;">${aberto && grupos.length ? `<button class="btn btn-primary btn-sm" data-sug-aprovar-todos>Aprovar todas as exibidas (${nAcoes})</button>` : ""}
+        <div style="display:flex;gap:8px;">${aberto && grupos.length ? `<button class="btn btn-primary btn-sm" data-sug-aprovar-todos>Aprovar todas as exibidas (${nAcoes})</button><button class="btn btn-sm" data-sug-dispensar-todos title="Esconder todas as sugestões exibidas (volta se houver nova inspeção com o laudo)">Dispensar todas as exibidas (${nAcoes})</button>` : ""}
         <button class="btn btn-sm" data-sug-toggle>${aberto ? "Recolher" : "Mostrar"}</button></div></div>
       ${corpo}</div>`;
   }
@@ -4311,10 +4311,11 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   }
 
   async function planoDispensarSugestoes(placa, chave) {
-    const v = planoSugestoes(false).find((x) => x.placa === placa); if (!v) return;
+    const grupos = planoSugestoes(false).filter((x) => !placa || x.placa === placa); if (!grupos.length) return;
     const chaves = [];
-    v.sugs.filter((s) => !chave || sugChave(s) === chave).forEach((s) => sugSelecionados(s).forEach((it) => chaves.push(laudoChaveDisp(it.l))));
+    grupos.forEach((v) => v.sugs.filter((s) => !chave || sugChave(s) === chave).forEach((s) => sugSelecionados(s).forEach((it) => chaves.push(laudoChaveDisp(it.l)))));
     if (!chaves.length) return;
+    if (!placa && !confirm(`Dispensar ${chaves.length} pneu(s) de ${grupos.length} veículo(s)? Elas somem da lista (voltam se houver nova inspeção com o laudo).`)) return;
     const ok = await PlanoStore.exec("disp_add", { chaves, por: state.planoAutor });
     if (!ok && PlanoStore.precisaPin) { toast(PlanoStore.erro); return; }
     if (!ok) {
@@ -5533,6 +5534,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     on("[data-sug-um]", "click", (ev) => { const k = ev.currentTarget.getAttribute("data-sug-um"); planoAprovarSugestoes([k.split("|")[0]], k); });
     on("[data-sug-um-disp]", "click", (ev) => { const k = ev.currentTarget.getAttribute("data-sug-um-disp"); planoDispensarSugestoes(k.split("|")[0], k); });
     on("[data-sug-aprovar-todos]", "click", () => planoAprovarSugestoes(null));
+    on("[data-sug-dispensar-todos]", "click", () => planoDispensarSugestoes(null));
     on("[data-sug-dispensar]", "click", (ev) => planoDispensarSugestoes(ev.currentTarget.getAttribute("data-sug-dispensar")));
     on("[data-plano-marca]", "click", (ev) => ev.stopPropagation());
     on("[data-plano-marca]", "change", (ev) => {
