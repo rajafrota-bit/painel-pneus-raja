@@ -4020,15 +4020,15 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     PlanoStore.itens.forEach((i) => {
       const m = LAUDO_RE.exec(i.texto || ""); if (!m || !i.feito) return;
       const pl = PlanoStore.planos.find((x) => x.id === i.planoId); if (!pl) return;
-      const k = `${pl.placa}|${String(i.pneus || "").trim()}|${m[1]}`;
       const d = String(i.feitoEm || "").slice(0, 10);
-      if (!concl[k] || d > concl[k]) concl[k] = d;
+      const toks = pneuTokens(i.pneus); if (!toks.length) toks.push("");
+      toks.forEach((pn) => { const k = `${pl.placa}|${pneuKey(pn)}|${m[1]}`; if (!concl[k] || d > concl[k]) concl[k] = d; });
     });
     const veics = planoVeiculos();
     const out = new Map();
     laudosAplicados().forEach((l) => {
       const mp = LAUDO_MAP[l.codigo]; if (!mp || !(l.manual || laudoBloqueia(l.codigo, l.desde || l.data))) return;
-      const resolvido = l.manual ? !!l.feito : concl[`${l.veiculo}|${l.pneu}|${l.codigo}`] >= l.data;   // ação concluída, mas o laudo segue na última inspeção
+      const resolvido = l.manual ? !!l.feito : concl[`${l.veiculo}|${pneuKey(l.pneu)}|${l.codigo}`] >= l.data;   // ação concluída, mas o laudo segue na última inspeção
       const info = veics.get(limpaPlaca(l.veiculo));
       const filial = info ? info.filial : l.filial;
       if (!todasFiliais && !passaFilial(filial)) return;
@@ -4064,7 +4064,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     PlanoStore.itens.forEach((i) => {
       const m = LAUDO_RE.exec(i.texto || ""); if (!m) return;
       const pl = PlanoStore.planos.find((x) => x.id === i.planoId); if (!pl) return;
-      pneuTokens(i.pneus).forEach((pn) => { const k = `${pl.placa}|${pn}|${m[1]}`; (feitos[k] = feitos[k] || []).push(i); });
+      pneuTokens(i.pneus).forEach((pn) => { const k = `${pl.placa}|${pneuKey(pn)}|${m[1]}`; (feitos[k] = feitos[k] || []).push(i); });
     });
     const series = laudoSeries();
     const veics = planoVeiculos();
@@ -4076,7 +4076,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       if (state.planoBloq && !bloq) return;
       if (!semFiltroSerie && !series[laudoSerie(l.codigo)]) return;
       if (disp[laudoChaveDisp(l)]) return;
-      const ja = feitos[`${l.veiculo}|${l.pneu}|${l.codigo}`] || [];
+      const ja = feitos[`${l.veiculo}|${pneuKey(l.pneu)}|${l.codigo}`] || [];
       if (ja.some((i) => !i.feito || String(i.feitoEm || "").slice(0, 10) >= l.data)) return;
       const info = veics.get(limpaPlaca(l.veiculo));
       const filial = info ? info.filial : l.filial;
@@ -4126,6 +4126,10 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   }
   // Lista de pneus de uma ação -> nomes. Separa por espaço/vírgula/ponto e vírgula. O "/" só separa quando NÃO faz parte do nome:
   // pneu sem número de fogo se chama "IMP/129" (letras + "/" + número) e precisa ficar inteiro, senão a sugestão nunca "sai" da fila.
+  // O Google Sheets guarda "0004" como número 4: ao voltar da base a ação traz "4" e a sugestão nunca saía da fila.
+  // Compara pneu sem zeros à esquerda (só quando é puramente numérico).
+  function pneuKey(p) { const t = String(p == null ? "" : p).trim(); return /^\d+$/.test(t) ? String(parseInt(t, 10)) : t; }
+  function pneusKey(s) { return pneuTokens(s).map(pneuKey).join(","); }
   function pneuTokens(s) {
     const out = [];
     String(s || "").split(/[\s,;]+/).filter(Boolean).forEach((t) => {
@@ -4232,7 +4236,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
     const aberto = PlanoStore.planos.find((p) => p.placa === v.placa && PLANO_ABERTOS.indexOf(p.status) >= 0);
     if (aberto) {
       // não recria ação automática idêntica (mesmo laudo + mesmos pneus) que já está em aberto no plano
-      const jaTem = (it) => PlanoStore.itens.some((x) => x.planoId === aberto.id && !x.feito && x.texto === it.texto && String(x.pneus || "").trim() === String(it.pneus || "").trim());
+      const jaTem = (it) => PlanoStore.itens.some((x) => x.planoId === aberto.id && !x.feito && x.texto === it.texto && pneusKey(x.pneus) === pneusKey(it.pneus));
       const novos = itens.filter((it) => !jaTem(it));
       if (!novos.length) return 0;
       if (await PlanoStore.exec("itens_add", { planoId: aberto.id, itens: novos })) return novos.length;
@@ -4295,7 +4299,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
       // conclui as ações recém-criadas (uma por laudo+pneu)
       let feitas = 0;
       for (const it of itens) {
-        const alvo = PlanoStore.itens.find((x) => !x.feito && x.texto === it.texto && String(x.pneus || "").trim() === it.pneus && !plano.antes.has(x.id) && (PlanoStore.planos.find((q) => q.id === x.planoId) || {}).placa === placa);
+        const alvo = PlanoStore.itens.find((x) => !x.feito && x.texto === it.texto && pneusKey(x.pneus) === pneusKey(it.pneus) && !plano.antes.has(x.id) && (PlanoStore.planos.find((q) => q.id === x.planoId) || {}).placa === placa);
         if (!alvo) continue;
         alvo.feito = true; alvo.feitoEm = new Date().toISOString(); alvo.feitoPor = state.planoAutor;
         if (await PlanoStore.exec("item_toggle", { id: alvo.id, feito: true, autor: state.planoAutor })) feitas++;
@@ -4356,7 +4360,7 @@ body.nav-collapsed:has(.inf-root) #main { padding-bottom:24px; }
   function bloqueioSituacao(placa, l) {
     if (l.manual) return l.feito ? { k: "feita", txt: "ação concluída — aguardando nova inspeção", plano: l.planoId } : { k: "aberta", txt: "ação em aberto no plano", plano: l.planoId };
     const its = PlanoStore.itens.filter((i) => {
-      const m = LAUDO_RE.exec(i.texto || ""); if (!m || m[1] !== l.codigo || String(i.pneus || "").trim() !== String(l.pneu)) return false;
+      const m = LAUDO_RE.exec(i.texto || ""); if (!m || m[1] !== l.codigo || pneusKey(i.pneus) !== pneuKey(l.pneu)) return false;
       const pl = PlanoStore.planos.find((x) => x.id === i.planoId); return pl && pl.placa === placa;
     });
     const aberto = its.find((i) => !i.feito), feito = its.find((i) => i.feito);
